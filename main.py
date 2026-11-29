@@ -497,15 +497,30 @@ def _rise_onset(ct, levels, pre_level, first_up):
 
 
 def solve(payload):
-    return classify(payload["timestamps"], payload["values"])
+    answer = classify(payload["timestamps"], payload["values"])
+    onset = answer["onset_time"]
+    stamps = payload["timestamps"]
+    if onset is not None and stamps:
+        # the contract keeps a change's onset inside the input's own
+        # time range; an estimator may land a hair outside it
+        answer = dict(answer)
+        answer["onset_time"] = min(max(onset, min(stamps)), max(stamps))
+    return answer
+
+
+def _first_json_line(path):
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                return json.loads(line)
+    raise ValueError(f"no JSON line in {path}")
 
 
 def _run_dir(input_dir, output_dir):
     os.makedirs(output_dir, exist_ok=True)
     names = sorted(n for n in os.listdir(input_dir) if n.endswith(".in"))
     for name in names:
-        with open(os.path.join(input_dir, name), encoding="utf-8") as fh:
-            payload = json.loads(fh.readline())
+        payload = _first_json_line(os.path.join(input_dir, name))
         answer = solve(payload)
         out_name = name[:-3] + ".out"
         with open(os.path.join(output_dir, out_name), "w", encoding="utf-8") as fh:
